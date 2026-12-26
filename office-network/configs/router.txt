@@ -1,0 +1,70 @@
+enable
+configure terminal
+hostname Router0
+no ip domain-lookup
+!
+! One sub-interface per department. The router is each department's gateway.
+interface GigabitEthernet0/0
+ no shutdown
+interface GigabitEthernet0/0.10
+ description Manager
+ encapsulation dot1Q 10
+ ip address 172.16.10.1 255.255.255.0
+interface GigabitEthernet0/0.20
+ description Sales
+ encapsulation dot1Q 20
+ ip address 172.16.20.1 255.255.255.0
+ ip access-group SALES-IN in
+interface GigabitEthernet0/0.30
+ description IT
+ encapsulation dot1Q 30
+ ip address 172.16.30.1 255.255.255.0
+interface GigabitEthernet0/0.40
+ description Admin
+ encapsulation dot1Q 40
+ ip address 172.16.40.1 255.255.255.0
+exit
+!
+! Addresses .1 to .9 are kept for the router and switches.
+ip dhcp excluded-address 172.16.10.1 172.16.10.9
+ip dhcp excluded-address 172.16.20.1 172.16.20.9
+ip dhcp excluded-address 172.16.30.1 172.16.30.9
+ip dhcp excluded-address 172.16.40.1 172.16.40.9
+ip dhcp pool MANAGER
+ network 172.16.10.0 255.255.255.0
+ default-router 172.16.10.1
+ip dhcp pool SALES
+ network 172.16.20.0 255.255.255.0
+ default-router 172.16.20.1
+ip dhcp pool IT
+ network 172.16.30.0 255.255.255.0
+ default-router 172.16.30.1
+ip dhcp pool ADMIN
+ network 172.16.40.0 255.255.255.0
+ default-router 172.16.40.1
+exit
+!
+! Sales cannot open connections to Manager, but can answer when Manager starts one.
+! The first line lets new Sales computers ask for an address.
+ip access-list extended SALES-IN
+ permit udp any any eq 67
+ permit tcp 172.16.20.0 0.0.0.255 172.16.10.0 0.0.0.255 established
+ permit icmp 172.16.20.0 0.0.0.255 172.16.10.0 0.0.0.255 echo-reply
+ deny ip 172.16.20.0 0.0.0.255 172.16.10.0 0.0.0.255
+ permit ip 172.16.20.0 0.0.0.255 any
+exit
+!
+! Only IT computers can manage the router. Change the password before using this anywhere real.
+access-list 10 permit 172.16.30.0 0.0.0.255
+ip domain-name office.local
+username admin secret CHANGE-ME
+enable secret CHANGE-ME
+service password-encryption
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+line vty 0 4
+ access-class 10 in
+ login local
+ transport input ssh
+end
+write memory

@@ -1,0 +1,133 @@
+// ================================================================
+// CCA Specification: Simple Smoke Detection System
+// ================================================================
+// Components:
+//   IoT3  = Smoke Sensor
+//   MCU0  = MCU Controller
+//   IoT4  = Fan
+//   IoT0  = Alarm
+//   IoT5  = Lamp (Smart Light)
+// ================================================================
+// Thresholds:
+//   smoke > 80  => Fan ON
+//   smoke > 120 => Alarm ON
+//   smoke > 170 => Lamp ON
+// ================================================================
+
+// --- Channel Declarations ---
+def smokeLevel   // SmokeSensor sends reading to MCU
+def fanCtrl      // MCU sends on/off to Fan
+def alarmCtrl    // MCU sends on/off to Alarm
+def lampCtrl     // MCU sends on/off to Lamp
+
+// ================================================================
+// SmokeSensor Process (IoT3)
+// Reads smoke level and sends it to MCU via smokeLevel channel
+// ================================================================
+def SmokeSensor(level) =
+    smokeLevel!level.SmokeSensor(level)
+
+// ================================================================
+// Fan Process (IoT4)
+// Receives command from MCU and turns on or stays off
+// ================================================================
+def Fan() =
+    fanCtrl?(cmd).
+    if cmd == on then
+        Fan_On()
+    else
+        Fan()
+
+def Fan_On() =
+    fanCtrl?(cmd).
+    if cmd == off then
+        Fan()
+    else
+        Fan_On()
+
+// ================================================================
+// Alarm Process (IoT0)
+// Receives command from MCU and turns on or stays off
+// ================================================================
+def Alarm() =
+    alarmCtrl?(cmd).
+    if cmd == on then
+        Alarm_On()
+    else
+        Alarm()
+
+def Alarm_On() =
+    alarmCtrl?(cmd).
+    if cmd == off then
+        Alarm()
+    else
+        Alarm_On()
+
+// ================================================================
+// Lamp Process (IoT5)
+// Receives command from MCU and turns on or stays off
+// ================================================================
+def Lamp() =
+    lampCtrl?(cmd).
+    if cmd == on then
+        Lamp_On()
+    else
+        Lamp()
+
+def Lamp_On() =
+    lampCtrl?(cmd).
+    if cmd == off then
+        Lamp()
+    else
+        Lamp_On()
+
+// ================================================================
+// MCU Controller Process (MCU0)
+// Reads smoke level and decides which devices to activate:
+//   level <= 80          => All OFF
+//   80 < level <= 120    => Fan ON, Alarm OFF, Lamp OFF
+//   120 < level <= 170   => Fan ON, Alarm ON,  Lamp OFF
+//   level > 170          => Fan ON, Alarm ON,  Lamp ON
+// ================================================================
+def MCU() =
+    smokeLevel?(level).
+    if level > 170 then
+        fanCtrl!on.
+        alarmCtrl!on.
+        lampCtrl!on.
+        MCU()
+    else if level > 120 then
+        fanCtrl!on.
+        alarmCtrl!on.
+        lampCtrl!off.
+        MCU()
+    else if level > 80 then
+        fanCtrl!on.
+        alarmCtrl!off.
+        lampCtrl!off.
+        MCU()
+    else
+        fanCtrl!off.
+        alarmCtrl!off.
+        lampCtrl!off.
+        MCU()
+
+// ================================================================
+// System Composition
+// All components run in parallel
+// ================================================================
+def System(level) =
+    SmokeSensor(level)
+    | MCU()
+    | Fan()
+    | Alarm()
+    | Lamp()
+
+// ================================================================
+// Run System - change level value to simulate different scenarios
+// System(20)  => All devices OFF
+// System(100) => Fan ON only
+// System(130) => Fan + Alarm ON
+// System(200) => Fan + Alarm + Lamp ON
+// ================================================================
+run System(20)
