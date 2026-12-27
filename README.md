@@ -1,4 +1,4 @@
-# Meshwright
+# Meshwright: smart home, smoke alarm and office networks in Cisco Packet Tracer
 
 Three connected-device and network designs, built in Cisco Packet Tracer: a smart home, a smoke alarm and an office network.
 
